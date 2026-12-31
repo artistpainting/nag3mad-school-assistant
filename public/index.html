@@ -16,7 +16,7 @@
         <h1 class="brand-title">المجيب المدرسي الذكي</h1>
         <p class="brand-subtitle">مساعدك الدراسي الموثوق للمرحلة الثانوية — إجابات مدعومة بالكتاب المدرسي</p>
       </div>
-      <span class="badge badge-info">دخول مجاني ومباشر</span>
+      <div class="btn-group" style="align-items:center;"><span id="googleUserLabel" class="text-muted" style="font-size:.85rem;">لم تسجل الدخول</span><a id="googleLoginBtn" class="btn btn-outline btn-sm" href="/api/auth/google" style="text-decoration:none;">المتابعة باستخدام Google</a><button type="button" id="googleLogoutBtn" class="btn btn-outline btn-sm hidden">تسجيل الخروج</button></div>
     </div>
   </header>
 
@@ -58,9 +58,9 @@
         </div>
       </div>
 
-      <details class="form-group" style="border:1px solid #dbe3ea;border-radius:10px;padding:12px;margin:12px 0;">
-        <summary style="cursor:pointer;font-weight:700;">إعداد مفتاح الذكاء الاصطناعي الخاص بي</summary>
-        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">يعمل الذكاء الاصطناعي بمفتاح API الخاص بك. لا يكفي البريد الإلكتروني أو تسجيل Google وحدهما لتشغيل Gemini API أو نقل الفوترة؛ أنشئ مفتاحاً من Google AI Studio والصقه هنا. لا يُحفظ المفتاح في قاعدة بيانات المنصة.</p>
+      <details id="aiKeyDetails" class="form-group" style="border:1px solid #dbe3ea;border-radius:10px;padding:12px;margin:12px 0;">
+        <summary style="cursor:pointer;font-weight:700;">إعداد تشغيل Gemini (مرة واحدة)</summary>
+        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">يعمل الذكاء الاصطناعي بمفتاح API الخاص بك. تسجيل Google يحفظ هويتك فقط. لتشغيل Gemini API على حسابك، أدخل مفتاح Gemini مرة واحدة؛ لا نطلب كلمة مرور Google ولا نخزن المفتاح في قاعدة بيانات المنصة.</p>
         <label for="userAiProvider">مزود الذكاء الاصطناعي</label>
         <select id="userAiProvider"><option value="gemini">Google Gemini</option><option value="openai-compatible">مزود متوافق مع OpenAI</option></select>
         <label for="userAiModel" style="margin-top:8px;">اسم النموذج</label>
