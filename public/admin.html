@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لوحة الإدارة — المجيب المدرسي الذكي</title>
-  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
@@ -226,3 +226,37 @@
               </label>
             </div>
             <div class="btn-group">
+
+              <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+              <button type="button" id="testAiBtn" class="btn btn-outline">اختبار الاتصال</button>
+            </div>
+          </form>
+          <div id="aiTestResult" class="alert hidden" style="margin-top:12px;"></div>
+        </div>
+      </section>
+
+      <section id="tab-logs" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>سجلات النظام</span>
+            <button type="button" id="refreshLogsBtn" class="btn btn-outline btn-sm">تحديث السجلات</button>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>العملية</th><th>النوع</th><th>المعرّف</th><th>التاريخ</th></tr></thead>
+            <tbody id="logsTableBody"></tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">النسخ الاحتياطي</h3>
+          <p style="margin-bottom:12px;color:var(--text-muted)">إنشاء نسخة تشمل قاعدة البيانات وملفات الكتب المخزنة محلياً. يعتمد تنفيذ تفريغ PostgreSQL على توفر أداة pg_dump في بيئة الخادم.</p>
+          <button type="button" id="createBackupBtn" class="btn btn-secondary">إنشاء نسخة احتياطية الآن</button>
+          <div id="backupResult" class="alert hidden" style="margin-top:12px"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">المجيب المدرسي الذكي — <strong>تصميم nag3mad</strong></footer>
+  <script src="/js/admin.js"></script>
+</body>
+</html>
