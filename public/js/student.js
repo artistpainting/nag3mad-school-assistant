@@ -47,6 +47,11 @@ googleLogoutBtn.addEventListener('click', async () => {
   try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } finally { location.reload(); }
 });
 refreshGoogleUser();
+const googleError = new URLSearchParams(location.search).get('google_error');
+if (googleError) {
+  showAlert(googleError, 'warning');
+  history.replaceState({}, document.title, location.pathname);
+}
 const USER_API_KEY_STORAGE = 'nag3mad_user_ai_api_key';
 const userApiKeyInput = document.getElementById('userApiKey');
 const userAiProviderInput = document.getElementById('userAiProvider');
