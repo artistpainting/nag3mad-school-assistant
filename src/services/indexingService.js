@@ -65,7 +65,10 @@ class IndexingService {
             [bookId, book.grade_id, book.subject_id, item.pageNumber, i, item.content, item.normalized]
           );
         }
-        await client.query("UPDATE books SET indexing_status='indexed', error_message=NULL, updated_at=NOW() WHERE id=$1", [bookId]);
+        await client.query(
+          "UPDATE books SET indexing_status='indexed', page_count=$2, error_message=NULL, updated_at=NOW() WHERE id=$1",
+          [bookId, pages.length]
+        );
       });
       return { indexed: true, chunksCount: chunks.length, pagesCount: pages.length };
     } catch (error) {
