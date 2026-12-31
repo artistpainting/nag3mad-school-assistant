@@ -30,50 +30,113 @@ let currentInputMethod = 'text';
 const googleUserLabel = document.getElementById('googleUserLabel');
 const googleLoginBtn = document.getElementById('googleLoginBtn');
 const googleLogoutBtn = document.getElementById('googleLogoutBtn');
+const userApiKeyInput = document.getElementById('userApiKey');
+const userAiProviderInput = document.getElementById('userAiProvider');
+const userAiModelInput = document.getElementById('userAiModel');
+const userApiKeyStatus = document.getElementById('userApiKeyStatus');
+let googleAuthenticated = false;
+let csrfToken = '';
+
+async function loadUserAiKeyStatus() {
+  if (!googleAuthenticated) {
+    userApiKeyStatus.textContent = 'سجّل الدخول باستخدام Google لحفظ مفتاحك مشفّراً في حسابك.';
+    return;
+  }
+  try {
+    const response = await fetch('/api/auth/ai-key', { credentials: 'same-origin' });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'تعذر قراءة إعداد المفتاح.');
+    if (result.data.configured) {
+      userAiProviderInput.value = result.data.provider || 'gemini';
+      userAiModelInput.value = result.data.model || 'gemini-2.5-flash';
+      userApiKeyInput.value = '';
+      userApiKeyStatus.textContent = 'يوجد مفتاح مشفّر محفوظ في حسابك. أدخل مفتاحاً جديداً فقط إذا أردت استبداله.';
+    } else {
+      userApiKeyStatus.textContent = 'لم تحفظ مفتاحاً بعد. أدخل مفتاح Gemini ثم اضغط حفظ.';
+    }
+  } catch (error) { userApiKeyStatus.textContent = error.message; }
+}
+
 async function refreshGoogleUser() {
   try {
     const response = await fetch('/api/auth/me', { credentials: 'same-origin' });
     const result = await response.json();
-    if (result.success && result.authenticated) {
+    googleAuthenticated = Boolean(result.success && result.authenticated);
+    if (googleAuthenticated) {
       googleUserLabel.textContent = result.data.fullName || result.data.email;
+      csrfToken = result.data.csrfToken || '';
       googleLoginBtn.classList.add('hidden');
       googleLogoutBtn.classList.remove('hidden');
     } else {
-      googleUserLabel.textContent = 'سجّل الدخول لحفظ هويتك';
+      googleUserLabel.textContent = 'سجّل الدخول لحفظ إعداداتك';
+      googleLoginBtn.classList.remove('hidden');
+      googleLogoutBtn.classList.add('hidden');
     }
-  } catch { googleUserLabel.textContent = 'تعذر التحقق من تسجيل الدخول'; }
+    await loadUserAiKeyStatus();
+  } catch {
+    googleUserLabel.textContent = 'تعذر التحقق من تسجيل الدخول';
+    googleAuthenticated = false;
+  }
 }
 googleLogoutBtn.addEventListener('click', async () => {
-  try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } finally { location.reload(); }
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', headers: { 'x-csrf-token': csrfToken }, credentials: 'same-origin' });
+  } finally { location.reload(); }
 });
 refreshGoogleUser();
+
 const googleError = new URLSearchParams(location.search).get('google_error');
 if (googleError) {
   showAlert(googleError, 'warning');
   history.replaceState({}, document.title, location.pathname);
 }
-const USER_API_KEY_STORAGE = 'nag3mad_user_ai_api_key';
-const userApiKeyInput = document.getElementById('userApiKey');
-const userAiProviderInput = document.getElementById('userAiProvider');
-const userAiModelInput = document.getElementById('userAiModel');
-const USER_AI_PROVIDER_STORAGE = 'nag3mad_user_ai_provider';
-const USER_AI_MODEL_STORAGE = 'nag3mad_user_ai_model';
-userAiProviderInput.value = localStorage.getItem(USER_AI_PROVIDER_STORAGE) || 'gemini';
-userAiModelInput.value = localStorage.getItem(USER_AI_MODEL_STORAGE) || 'gemini-2.5-flash';
-userAiProviderInput.addEventListener('change', () => { if (userAiProviderInput.value === 'gemini' && !userAiModelInput.value.startsWith('gemini-')) userAiModelInput.value = 'gemini-2.5-flash'; });
-const userApiKeyStatus = document.getElementById('userApiKeyStatus');
-const savedUserApiKey = localStorage.getItem(USER_API_KEY_STORAGE) || '';
-if (savedUserApiKey) { userApiKeyInput.value = savedUserApiKey; userApiKeyStatus.textContent = 'مفتاح محفوظ على هذا الجهاز.'; }
-document.getElementById('saveUserApiKeyBtn').addEventListener('click', () => {
-  const key = userApiKeyInput.value.trim();
-  if (key.length < 20) { userApiKeyStatus.textContent = 'المفتاح غير مكتمل؛ تحقق منه لدى مزود الخدمة.'; return; }
-  localStorage.setItem(USER_API_KEY_STORAGE, key);
-  localStorage.setItem(USER_AI_PROVIDER_STORAGE, userAiProviderInput.value);
-  localStorage.setItem(USER_AI_MODEL_STORAGE, userAiModelInput.value.trim());
-  userApiKeyStatus.textContent = 'حُفظ المفتاح على هذا الجهاز فقط.';
+
+userAiProviderInput.value = 'gemini';
+userAiModelInput.value = 'gemini-2.5-flash';
+userAiProviderInput.addEventListener('change', () => {
+  if (userAiProviderInput.value === 'gemini' && !userAiModelInput.value.startsWith('gemini-')) userAiModelInput.value = 'gemini-2.5-flash';
 });
-document.getElementById('removeUserApiKeyBtn').addEventListener('click', () => {
-  localStorage.removeItem(USER_API_KEY_STORAGE); userApiKeyInput.value = ''; userApiKeyStatus.textContent = 'حُذف المفتاح من هذا الجهاز.';
+document.getElementById('saveUserApiKeyBtn').addEventListener('click', async () => {
+  if (!googleAuthenticated) {
+    userApiKeyStatus.textContent = 'اضغط «المتابعة باستخدام Google» أولاً.';
+    return;
+  }
+  const apiKey = userApiKeyInput.value.trim();
+  if (apiKey.length < 20) {
+    userApiKeyStatus.textContent = 'أدخل مفتاح API صالحاً أولاً.';
+    return;
+  }
+  const button = document.getElementById('saveUserApiKeyBtn');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/ai-key', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+      body: JSON.stringify({ apiKey, provider: userAiProviderInput.value, model: userAiModelInput.value.trim() }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'تعذر حفظ المفتاح.');
+    userApiKeyInput.value = '';
+    userApiKeyStatus.textContent = result.message || 'تم حفظ المفتاح مشفّراً في حسابك.';
+  } catch (error) { userApiKeyStatus.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+document.getElementById('removeUserApiKeyBtn').addEventListener('click', async () => {
+  if (!googleAuthenticated) {
+    userApiKeyStatus.textContent = 'سجّل الدخول أولاً.';
+    return;
+  }
+  try {
+    const response = await fetch('/api/auth/ai-key', {
+      method: 'DELETE', credentials: 'same-origin',
+      headers: { 'x-csrf-token': csrfToken },
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'تعذر حذف المفتاح.');
+    userApiKeyInput.value = '';
+    userApiKeyStatus.textContent = result.message || 'تم حذف المفتاح.';
+  } catch (error) { userApiKeyStatus.textContent = error.message; }
 });
 const SESSION_HISTORY_KEY = 'nag3mad_session_history';
 
@@ -253,8 +316,10 @@ askBtn.addEventListener('click', async () => {
   if (!subjectId) return showAlert('يُرجى اختيار المادة الدراسية أولاً.', 'warning');
   if (question.length < 3) return showAlert('يُرجى كتابة السؤال بوضوح.', 'warning');
 
-  const userApiKey = userApiKeyInput.value.trim() || localStorage.getItem(USER_API_KEY_STORAGE) || '';
-  if (userApiKey.length < 20) { document.getElementById('aiKeyDetails').open = true; return showAlert('أكمل إعداد Gemini مرة واحدة بإضافة مفتاح API الخاص بك. تسجيل Google لا يحتاج كلمة مرور ولا يغني عن مفتاح Gemini API.', 'warning'); }
+  if (!googleAuthenticated) {
+    document.getElementById('aiKeyDetails').open = true;
+    return showAlert('سجّل الدخول باستخدام Google أولاً لحفظ مفتاحك الشخصي وتشغيل الإجابات الذكية.', 'warning');
+  }
 
   askBtn.disabled = true;
   loadingBox.classList.remove('hidden');
@@ -269,9 +334,6 @@ askBtn.addEventListener('click', async () => {
         question,
         inputMethod: currentInputMethod,
         detailed: detailedCheck.checked,
-        userApiKey,
-        userAiProvider: userAiProviderInput.value,
-        userAiModel: userAiModelInput.value.trim(),
       }),
     });
 
