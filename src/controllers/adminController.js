@@ -1,13 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { query, withTransaction } from '../db/pool.js';
+import { query } from '../db/pool.js';
 import { storageService } from '../services/storageService.js';
-import { indexingService } from '../services/indexingService.js';
-import { sourceService } from '../services/sourceService.js';
 import { aiService } from '../services/aiService.js';
 import { ocrService } from '../services/ocrService.js';
-import { backupService } from '../services/backupService.js';
-import { computeSha256 } from '../utils/arabicText.js';
+import { createHash } from 'node:crypto';
 import { logAudit } from '../middlewares/auth.js';
 
 // --- المصادقة ---
@@ -289,3 +286,164 @@ export async function updateSubject(req, res, next) {
       [id, parsed.data.gradeId ?? s.grade_id, parsed.data.name ?? s.name, parsed.data.isActive ?? s.is_active]
     );
     await logAudit(req, { action: 'update_subject', entityType: 'subject', entityId: id });
+
+    res.json({ success: true, data: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteSubject(req, res, next) {
+  try {
+    const { id } = req.params;
+    const used = await query('SELECT COUNT(*)::int AS count FROM books WHERE subject_id = $1', [id]);
+    if (used.rows[0].count > 0) {
+      return res.status(400).json({ success: false, error: 'لا يمكن حذف المادة لارتباطها بكتب مدرسية.' });
+    }
+    await query('DELETE FROM subjects WHERE id = $1', [id]);
+    await logAudit(req, { action: 'delete_subject', entityType: 'subject', entityId: id });
+    res.json({ success: true, message: 'تم حذف المادة.' });
+  } catch (err) { next(err); }
+}
+
+export async function listBooks(req, res, next) {
+  try {
+    const result = await query(
+      `SELECT b.*, g.name AS grade_name, s.name AS subject_name
+       FROM books b JOIN grades g ON g.id=b.grade_id
+       JOIN subjects s ON s.id=b.subject_id
+       ORDER BY b.created_at DESC`
+    );
+    res.json({ success: true, data: result.rows });
+  } catch (err) { next(err); }
+}
+
+export async function uploadBook(req, res, next) {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, error: 'يرجى اختيار ملف الكتاب.' });
+    const gradeId = req.body.gradeId;
+    const subjectId = req.body.subjectId;
+    const title = String(req.body.title || req.file.originalname).trim();
+    if (!gradeId || !subjectId) return res.status(400).json({ success: false, error: 'يرجى تحديد الصف والمادة.' });
+    const hash = createHash('sha256').update(req.file.buffer).digest('hex');
+    const duplicate = await query('SELECT id FROM books WHERE file_hash=$1', [hash]);
+    if (duplicate.rows.length) return res.status(409).json({ success: false, error: 'هذا الملف مضاف مسبقاً.' });
+    const filePath = await storageService.saveFile(req.file.buffer, {
+      folder: 'books', fileName: req.file.originalname, contentType: req.file.mimetype,
+    });
+    const result = await query(
+      `INSERT INTO books (grade_id,subject_id,title,file_name,file_path,file_type,file_hash,indexing_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING *`,
+      [gradeId, subjectId, title, req.file.originalname, filePath, req.file.mimetype, hash]
+    );
+    await logAudit(req, { action: 'upload_book', entityType: 'book', entityId: result.rows[0].id });
+    res.status(201).json({ success: true, data: result.rows[0], message: 'تم رفع الكتاب، وهو بانتظار الفهرسة.' });
+  } catch (err) { next(err); }
+}
+
+export async function reindexBook(req, res, next) {
+  try {
+    const result = await query(
+      "UPDATE books SET indexing_status='pending', error_message=NULL, updated_at=NOW() WHERE id=$1 RETURNING *",
+      [req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success: false, error: 'الكتاب غير موجود.' });
+    res.json({ success: true, data: result.rows[0], message: 'أعيد وضع الكتاب في قائمة الفهرسة.' });
+  } catch (err) { next(err); }
+}
+
+export async function deleteBook(req, res, next) {
+  try {
+    const found = await query('SELECT file_path FROM books WHERE id=$1', [req.params.id]);
+    if (!found.rows.length) return res.status(404).json({ success: false, error: 'الكتاب غير موجود.' });
+    await query('DELETE FROM books WHERE id=$1', [req.params.id]);
+    await storageService.deleteFile(found.rows[0].file_path);
+    await logAudit(req, { action: 'delete_book', entityType: 'book', entityId: req.params.id });
+    res.json({ success: true, message: 'تم حذف الكتاب.' });
+  } catch (err) { next(err); }
+}
+
+export async function listSources(req, res, next) {
+  try {
+    const result = await query('SELECT * FROM book_sources ORDER BY created_at DESC');
+    res.json({ success: true, data: result.rows });
+  } catch (err) { next(err); }
+}
+
+export async function createSource(req, res, next) {
+  try {
+    const name = String(req.body.name || '').trim();
+    const url = String(req.body.url || '').trim();
+    if (!name || !url) return res.status(400).json({ success: false, error: 'اسم المصدر ورابطه مطلوبان.' });
+    const result = await query(
+      'INSERT INTO book_sources (name,url,source_type) VALUES ($1,$2,$3) RETURNING *',
+      [name,url,String(req.body.sourceType || 'web')]
+    );
+    res.status(201).json({ success: true, data: result.rows[0] });
+  } catch (err) { next(err); }
+}
+
+export async function testSource(req, res, next) {
+  try {
+    const result = await query('SELECT * FROM book_sources WHERE id=$1', [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, error: 'المصدر غير موجود.' });
+    res.json({ success: true, data: { reachable: false, message: 'تم العثور على المصدر. اختبار جلب المحتوى الآلي غير مفعّل في هذا الإصدار.' } });
+  } catch (err) { next(err); }
+}
+
+export async function importFromSourceUrl(req, res, next) {
+  try {
+    res.status(501).json({ success: false, error: 'الاستيراد الآلي من الرابط غير مفعّل حالياً؛ ارفع ملف الكتاب من قسم الكتب.' });
+  } catch (err) { next(err); }
+}
+
+export async function deleteSource(req, res, next) {
+  try {
+    await query('DELETE FROM book_sources WHERE id=$1', [req.params.id]);
+    res.json({ success: true, message: 'تم حذف المصدر.' });
+  } catch (err) { next(err); }
+}
+
+export async function updateAiSettings(req, res, next) {
+  try {
+    const current = await aiService.getConfig();
+    const value = {
+      enabled: req.body.enabled !== false,
+      baseUrl: String(req.body.baseUrl || current.baseUrl).replace(/\/$/, ''),
+      model: String(req.body.model || current.model),
+      maxTokens: Number(req.body.maxTokens) || current.maxTokens,
+      temperature: req.body.temperature === undefined ? current.temperature : Number(req.body.temperature),
+    };
+    await query(
+      `INSERT INTO settings (key,value,is_secret,updated_at) VALUES ('ai_config',$1::jsonb,false,NOW())
+       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()`,
+      [JSON.stringify(value)]
+    );
+    await logAudit(req, { action: 'update_ai_settings', entityType: 'settings' });
+    res.json({ success: true, data: { ...value, apiKeyConfigured: current.isConfigured } });
+  } catch (err) { next(err); }
+}
+
+export async function testAiConnection(req, res, next) {
+  try {
+    const result = await aiService.testConnection();
+    res.status(result.ok ? 200 : 400).json({ success: result.ok, data: result, error: result.ok ? undefined : result.message });
+  } catch (err) { next(err); }
+}
+
+export async function getSystemLogs(req, res, next) {
+  try {
+    const result = await query('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200');
+    res.json({ success: true, data: result.rows });
+  } catch (err) { next(err); }
+}
+
+export async function triggerBackup(req, res, next) {
+  try {
+    const result = await query(
+      "INSERT INTO backup_logs (triggered_by,status,error_message) VALUES ($1,'failed',$2) RETURNING *",
+      [req.session.user.id, 'النسخ الاحتياطي الآلي غير مهيأ بعد.']
+    );
+    res.status(501).json({ success: false, data: result.rows[0], error: 'النسخ الاحتياطي غير مهيأ بعد؛ لم يتم إنشاء نسخة.' });
+  } catch (err) { next(err); }
+}
