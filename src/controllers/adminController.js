@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { query } from '../db/pool.js';
 import { storageService } from '../services/storageService.js';
@@ -47,6 +48,7 @@ export async function adminLogin(req, res, next) {
 
     req.session.regenerate(async (err) => {
       if (err) return next(err);
+      req.session.csrfToken = crypto.randomBytes(24).toString('hex');
       req.session.user = {
         id: user.id,
         email: user.email,
@@ -340,7 +342,12 @@ export async function uploadBook(req, res, next) {
       [gradeId, subjectId, title, req.file.originalname, filePath, req.file.mimetype, hash]
     );
     await logAudit(req, { action: 'upload_book', entityType: 'book', entityId: result.rows[0].id });
-    res.status(201).json({ success: true, data: result.rows[0], message: 'تم رفع الكتاب، وهو بانتظار الفهرسة.' });
+    try {
+      const indexed = await indexingService.indexBook(result.rows[0].id);
+      return res.status(201).json({ success: true, data: { book: result.rows[0], indexing: indexed }, message: 'تم رفع الكتاب وفهرسته بنجاح.' });
+    } catch (indexError) {
+      return res.status(201).json({ success: true, data: { book: result.rows[0], indexing: { indexed: false, error: indexError.message } }, message: 'تم حفظ الكتاب، لكن تعذرت فهرسته. يمكنك إعادة المحاولة من قائمة الكتب.' });
+    }
   } catch (err) { next(err); }
 }
 
