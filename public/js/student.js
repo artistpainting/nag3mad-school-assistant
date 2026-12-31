@@ -27,6 +27,20 @@ const historyList = document.getElementById('historyList');
 const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
 let currentInputMethod = 'text';
+const USER_API_KEY_STORAGE = 'nag3mad_user_ai_api_key';
+const userApiKeyInput = document.getElementById('userApiKey');
+const userApiKeyStatus = document.getElementById('userApiKeyStatus');
+const savedUserApiKey = localStorage.getItem(USER_API_KEY_STORAGE) || '';
+if (savedUserApiKey) { userApiKeyInput.value = savedUserApiKey; userApiKeyStatus.textContent = 'مفتاح محفوظ على هذا الجهاز.'; }
+document.getElementById('saveUserApiKeyBtn').addEventListener('click', () => {
+  const key = userApiKeyInput.value.trim();
+  if (key.length < 20) { userApiKeyStatus.textContent = 'المفتاح غير مكتمل؛ تحقق منه لدى مزود الخدمة.'; return; }
+  localStorage.setItem(USER_API_KEY_STORAGE, key);
+  userApiKeyStatus.textContent = 'حُفظ المفتاح على هذا الجهاز فقط.';
+});
+document.getElementById('removeUserApiKeyBtn').addEventListener('click', () => {
+  localStorage.removeItem(USER_API_KEY_STORAGE); userApiKeyInput.value = ''; userApiKeyStatus.textContent = 'حُذف المفتاح من هذا الجهاز.';
+});
 const SESSION_HISTORY_KEY = 'nag3mad_session_history';
 
 function showAlert(msg, type = 'danger') {
@@ -205,6 +219,9 @@ askBtn.addEventListener('click', async () => {
   if (!subjectId) return showAlert('يُرجى اختيار المادة الدراسية أولاً.', 'warning');
   if (question.length < 3) return showAlert('يُرجى كتابة السؤال بوضوح.', 'warning');
 
+  const userApiKey = userApiKeyInput.value.trim() || localStorage.getItem(USER_API_KEY_STORAGE) || '';
+  if (userApiKey.length < 20) return showAlert('أضف مفتاح API الخاص بك أولاً من إعدادات الذكاء الاصطناعي؛ لن يُستخدم رصيد المنصة.', 'warning');
+
   askBtn.disabled = true;
   loadingBox.classList.remove('hidden');
 
@@ -218,6 +235,7 @@ askBtn.addEventListener('click', async () => {
         question,
         inputMethod: currentInputMethod,
         detailed: detailedCheck.checked,
+        userApiKey,
       }),
     });
 
