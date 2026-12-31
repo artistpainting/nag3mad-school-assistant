@@ -6,6 +6,9 @@ import { aiService } from '../services/aiService.js';
 import { ocrService } from '../services/ocrService.js';
 import { createHash } from 'node:crypto';
 import { logAudit } from '../middlewares/auth.js';
+import { indexingService } from '../services/indexingService.js';
+import { sourceService } from '../services/sourceService.js';
+import { backupService } from '../services/backupService.js';
 
 // --- المصادقة ---
 export async function adminLogin(req, res, next) {
@@ -343,12 +346,11 @@ export async function uploadBook(req, res, next) {
 
 export async function reindexBook(req, res, next) {
   try {
-    const result = await query(
-      "UPDATE books SET indexing_status='pending', error_message=NULL, updated_at=NOW() WHERE id=$1 RETURNING *",
-      [req.params.id]
-    );
-    if (!result.rows.length) return res.status(404).json({ success: false, error: 'الكتاب غير موجود.' });
-    res.json({ success: true, data: result.rows[0], message: 'أعيد وضع الكتاب في قائمة الفهرسة.' });
+    const exists = await query('SELECT id FROM books WHERE id=$1', [req.params.id]);
+    if (!exists.rows.length) return res.status(404).json({ success: false, error: 'الكتاب غير موجود.' });
+    const result = await indexingService.indexBook(req.params.id);
+    await logAudit(req, { action: 'reindex_book', entityType: 'book', entityId: req.params.id });
+    return res.json({ success: true, message: 'تمت إعادة الفهرسة بنجاح.', data: result });
   } catch (err) { next(err); }
 }
 
@@ -385,15 +387,32 @@ export async function createSource(req, res, next) {
 
 export async function testSource(req, res, next) {
   try {
-    const result = await query('SELECT * FROM book_sources WHERE id=$1', [req.params.id]);
-    if (!result.rows.length) return res.status(404).json({ success: false, error: 'المصدر غير موجود.' });
-    res.json({ success: true, data: { reachable: false, message: 'تم العثور على المصدر. اختبار جلب المحتوى الآلي غير مفعّل في هذا الإصدار.' } });
+    const result = await sourceService.testSourceAccess(req.params.id);
+    await logAudit(req, { action: 'test_source', entityType: 'source', entityId: req.params.id, metadata: result });
+    return res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }
 
 export async function importFromSourceUrl(req, res, next) {
   try {
-    res.status(501).json({ success: false, error: 'الاستيراد الآلي من الرابط غير مفعّل حالياً؛ ارفع ملف الكتاب من قسم الكتب.' });
+    const schema = z.object({
+      sourceId: z.string().uuid().optional(),
+      directUrl: z.string().url(),
+      gradeId: z.string().uuid(),
+      subjectId: z.string().uuid(),
+      title: z.string().trim().min(2).max(255),
+      semester: z.string().trim().max(50).optional(),
+      editionYear: z.string().trim().max(20).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ success: false, error: 'بيانات الاستيراد غير مكتملة أو غير صالحة.' });
+    const result = await sourceService.importFromDirectUrl(parsed.data);
+    await logAudit(req, { action: 'import_book_url', entityType: 'book', entityId: result.bookId });
+    return res.status(201).json({
+      success: true,
+      message: result.indexed ? 'تم استيراد الكتاب وفهرسته.' : 'تم استيراد الكتاب، لكن الفهرسة تحتاج إعادة المحاولة.',
+      data: result,
+    });
   } catch (err) { next(err); }
 }
 
@@ -440,10 +459,19 @@ export async function getSystemLogs(req, res, next) {
 
 export async function triggerBackup(req, res, next) {
   try {
-    const result = await query(
-      "INSERT INTO backup_logs (triggered_by,status,error_message) VALUES ($1,'failed',$2) RETURNING *",
-      [req.session.user.id, 'النسخ الاحتياطي الآلي غير مهيأ بعد.']
-    );
-    res.status(501).json({ success: false, data: result.rows[0], error: 'النسخ الاحتياطي غير مهيأ بعد؛ لم يتم إنشاء نسخة.' });
-  } catch (err) { next(err); }
+    const backup = await backupService.createBackup(req.session.user.id);
+    await logAudit(req, {
+      action: 'create_backup',
+      entityType: 'backup',
+      entityId: backup.id,
+      metadata: { fileSizeBytes: backup.fileSizeBytes },
+    });
+    return res.status(201).json({
+      success: true,
+      message: 'تم إنشاء النسخة الاحتياطية بنجاح.',
+      data: backup,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
