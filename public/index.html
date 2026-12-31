@@ -60,7 +60,7 @@
 
       <details id="aiKeyDetails" class="form-group" style="border:1px solid #dbe3ea;border-radius:10px;padding:12px;margin:12px 0;">
         <summary style="cursor:pointer;font-weight:700;">إعداد تشغيل Gemini (مرة واحدة)</summary>
-        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">يعمل الذكاء الاصطناعي بمفتاح API الخاص بك. تسجيل Google يحفظ هويتك فقط. لتشغيل Gemini API على حسابك، أدخل مفتاح Gemini مرة واحدة؛ لا نطلب كلمة مرور Google ولا نخزن المفتاح في قاعدة بيانات المنصة. <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">الحصول على مفتاح Gemini من Google AI Studio</a>.</p>
+        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">يعمل الذكاء الاصطناعي بمفتاح API الخاص بك. سجّل الدخول باستخدام Google ثم احفظ المفتاح؛ سيُخزّن مشفّراً في حسابك على الخادم، ولن يُعرض مجدداً. لا نطلب كلمة مرور Google. <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">الحصول على مفتاح Gemini من Google AI Studio</a>.</p>
         <label for="userAiProvider">مزود الذكاء الاصطناعي</label>
         <select id="userAiProvider"><option value="gemini">Google Gemini</option><option value="openai-compatible">مزود متوافق مع OpenAI</option></select>
         <label for="userAiModel" style="margin-top:8px;">اسم النموذج</label>
@@ -68,10 +68,10 @@
         <label for="userApiKey" style="margin-top:8px;">مفتاح API الخاص بك</label>
         <input type="password" id="userApiKey" autocomplete="off" placeholder="الصق مفتاح API هنا" />
         <div class="btn-group" style="margin-top:8px;">
-          <button type="button" id="saveUserApiKeyBtn" class="btn btn-secondary btn-sm">حفظ المفتاح على هذا الجهاز</button>
-          <button type="button" id="removeUserApiKeyBtn" class="btn btn-outline btn-sm">حذف المفتاح</button>
+          <button type="button" id="saveUserApiKeyBtn" class="btn btn-secondary btn-sm">حفظ المفتاح مشفّراً في حسابي</button>
+          <button type="button" id="removeUserApiKeyBtn" class="btn btn-outline btn-sm">حذف المفتاح من حسابي</button>
         </div>
-        <small id="userApiKeyStatus" style="display:block;margin-top:8px;color:var(--text-muted);">لم يُضف مفتاح بعد.</small>
+        <small id="userApiKeyStatus" style="display:block;margin-top:8px;color:var(--text-muted);">سجّل الدخول باستخدام Google أولاً، ثم أضف مفتاح Gemini الخاص بك.</small>
       </details>
 
       <div class="form-group">
