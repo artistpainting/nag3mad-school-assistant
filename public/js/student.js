@@ -316,10 +316,6 @@ askBtn.addEventListener('click', async () => {
   if (!subjectId) return showAlert('يُرجى اختيار المادة الدراسية أولاً.', 'warning');
   if (question.length < 3) return showAlert('يُرجى كتابة السؤال بوضوح.', 'warning');
 
-  if (!googleAuthenticated) {
-    document.getElementById('aiKeyDetails').open = true;
-    return showAlert('سجّل الدخول باستخدام Google أولاً لحفظ مفتاحك الشخصي وتشغيل الإجابات الذكية.', 'warning');
-  }
 
   askBtn.disabled = true;
   loadingBox.classList.remove('hidden');
