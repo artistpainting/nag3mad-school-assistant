@@ -109,7 +109,7 @@ class RagService {
     }
 
     const aiConfig = await aiService.getConfig();
-    if (!aiConfig.enabled || !userApiKey || userApiKey.trim().length < 20) {
+    if (!userApiKey || userApiKey.trim().length < 20) {
       const unconfiguredMsg = 'خدمة الإجابة الذكية غير مهيأة حالياً لعدم توفر مفتاح الذكاء الاصطناعي. تم العثور على مقاطع ذات صلة في الكتاب المدرسي.';
       const elapsed = Date.now() - startTime;
       const fallbackCitations = chunks.slice(0, 2).map((c) => ({ bookId: c.book_id, bookTitle: c.book_title, pageNumber: c.page_number, semester: c.semester, editionYear: c.edition_year, snippet: c.content.slice(0, 180) + '...' }));
