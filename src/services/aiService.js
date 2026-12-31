@@ -10,7 +10,7 @@ class AiService {
     } catch {}
 
     const apiKey = env.ai.apiKey || '';
-    const baseUrl = (dbConfig.baseUrl || env.ai.baseUrl || 'https://openai.com').replace(/\/$/, '');
+    const baseUrl = (dbConfig.baseUrl || env.ai.baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
     const model = dbConfig.model || env.ai.model || 'gpt-4o-mini';
     const maxTokens = Number(dbConfig.maxTokens) || 700;
     const temperature = dbConfig.temperature !== undefined ? Number(dbConfig.temperature) : 0.1;
