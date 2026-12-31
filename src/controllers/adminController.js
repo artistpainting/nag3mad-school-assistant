@@ -384,7 +384,18 @@ export async function uploadBook(req, res, next) {
     const gradeId = req.body.gradeId;
     const subjectId = req.body.subjectId;
     const title = String(req.body.title || req.file.originalname).trim();
+    const extension = String(req.file.originalname).split('.').pop()?.toLowerCase() || '';
+    const allowedExtensions = new Set(['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp']);
     if (!gradeId || !subjectId) return res.status(400).json({ success: false, error: 'يرجى تحديد الصف والمادة.' });
+    if (title.length < 2 || title.length > 255) return res.status(400).json({ success: false, error: 'عنوان الكتاب يجب أن يكون بين حرفين و255 حرفاً.' });
+    if (!allowedExtensions.has(extension)) return res.status(400).json({ success: false, error: 'نوع ملف الكتاب غير مدعوم.' });
+    const relation = await query(
+      `SELECT s.id FROM subjects s
+       INNER JOIN grades g ON g.id = s.grade_id
+       WHERE s.id = $1 AND s.grade_id = $2 AND s.is_active = TRUE AND g.is_active = TRUE`,
+      [subjectId, gradeId]
+    );
+    if (!relation.rows.length) return res.status(400).json({ success: false, error: 'المادة المحددة لا تتبع الصف المختار أو أنها غير مفعّلة.' });
     const hash = createHash('sha256').update(req.file.buffer).digest('hex');
     const duplicate = await query('SELECT id FROM books WHERE file_hash=$1', [hash]);
     if (duplicate.rows.length) return res.status(409).json({ success: false, error: 'هذا الملف مضاف مسبقاً.' });
