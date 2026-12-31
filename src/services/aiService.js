@@ -34,12 +34,41 @@ class AiService {
     const apiKey = requestApiKey || config.apiKey;
     if (!apiKey || apiKey.length < 20) throw new Error('USER_API_KEY_REQUIRED');
 
+    const provider = overrideOptions.provider || 'openai-compatible';
+    if (provider === 'gemini') {
+      const model = overrideOptions.model || 'gemini-2.5-flash';
+      const systemText = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+      const contents = messages.filter((m) => m.role !== 'system').map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(m.content || '') }],
+      }));
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+          contents,
+          generationConfig: {
+            maxOutputTokens: overrideOptions.maxTokens || config.maxTokens,
+            temperature: overrideOptions.temperature ?? config.temperature,
+            responseMimeType: 'application/json',
+          },
+        }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        throw new Error(`فشل اتصال Gemini (${response.status}): ${errText.slice(0, 180)}`);
+      }
+      const data = await response.json();
+      const content = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+      if (!content.trim()) throw new Error('أعاد Gemini استجابة فارغة أو لم يُكمل الإجابة.');
+      return { content: content.trim(), model };
+    }
+
     const response = await fetch(`${config.baseUrl}/chat/completions`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
         model: overrideOptions.model || config.model,
         messages,
@@ -48,12 +77,10 @@ class AiService {
       }),
       signal: AbortSignal.timeout(45000),
     });
-
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
       throw new Error(`فشل الاتصال بمزود الذكاء الاصطناعي (${response.status}): ${errText.slice(0, 150)}`);
     }
-
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content || '';
     return { content: content.trim(), model: data?.model || config.model };
