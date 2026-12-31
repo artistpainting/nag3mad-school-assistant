@@ -82,7 +82,7 @@ class RagService {
     return { answer: cleanDisplayText(rawAiJson.answer || ''), status, citations: status === 'insufficient' ? [] : verifiedCitations, verified: true };
   }
 
-  async answerQuestion({ gradeId, subjectId, questionText, inputMethod = 'text', detailed = false, clientIp = '', userApiKey = '' }) {
+  async answerQuestion({ gradeId, subjectId, questionText, inputMethod = 'text', detailed = false, clientIp = '', userApiKey = '', userAiProvider = 'gemini', userAiModel = 'gemini-2.5-flash' }) {
     const startTime = Date.now();
     const cleanedQuestion = cleanDisplayText(questionText);
     const normalizedQuestion = normalizeArabic(cleanedQuestion);
@@ -108,7 +108,6 @@ class RagService {
       return { questionId, answer: noRefMessage, status: 'insufficient', citations: [], verified: true, responseTimeMs: elapsed };
     }
 
-    const aiConfig = await aiService.getConfig();
     if (!userApiKey || userApiKey.trim().length < 20) {
       const unconfiguredMsg = 'خدمة الإجابة الذكية غير مهيأة حالياً لعدم توفر مفتاح الذكاء الاصطناعي. تم العثور على مقاطع ذات صلة في الكتاب المدرسي.';
       const elapsed = Date.now() - startTime;
@@ -124,7 +123,7 @@ class RagService {
     const aiResponse = await aiService.generateChatCompletion([
       { role: 'system', content: systemPrompt },
       { role: 'user', content: `سؤال الطالب: ${cleanedQuestion}\n\nالمراجع:\n${contextBlocks}` },
-    ], { apiKey: userApiKey });
+    ], { apiKey: userApiKey, provider: userAiProvider, model: userAiModel });
 
     let parsedJson;
     try {
