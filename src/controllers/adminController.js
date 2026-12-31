@@ -6,6 +6,9 @@ import { storageService } from '../services/storageService.js';
 import { aiService } from '../services/aiService.js';
 import { ocrService } from '../services/ocrService.js';
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { env } from '../config/env.js';
 import { logAudit } from '../middlewares/auth.js';
 import { indexingService } from '../services/indexingService.js';
 import { sourceService } from '../services/sourceService.js';
@@ -544,6 +547,58 @@ export async function triggerBackup(req, res, next) {
       message: 'تم إنشاء النسخة الاحتياطية بنجاح.',
       data: backup,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+
+export async function listBackups(req, res, next) {
+  try {
+    const result = await query(
+      `SELECT id, status, file_path, file_size_bytes, error_message, created_at
+       FROM backup_logs
+       ORDER BY created_at DESC
+       LIMIT 50`
+    );
+    return res.json({ success: true, data: result.rows });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function downloadBackup(req, res, next) {
+  try {
+    const result = await query(
+      `SELECT id, status, file_path FROM backup_logs WHERE id = $1 LIMIT 1`,
+      [req.params.id]
+    );
+    if (!result.rows.length || result.rows[0].status !== 'success' || !result.rows[0].file_path) {
+      return res.status(404).json({ success: false, error: 'ملف النسخة الاحتياطية غير موجود.' });
+    }
+
+    const root = path.resolve(env.storage.localPath, 'backups');
+    const filePath = path.resolve(env.storage.localPath, result.rows[0].file_path);
+    if (!filePath.startsWith(root + path.sep)) {
+      return res.status(400).json({ success: false, error: 'مسار النسخة الاحتياطية غير صالح.' });
+    }
+
+    let stat;
+    try {
+      stat = await fs.promises.stat(filePath);
+    } catch {
+      return res.status(404).json({ success: false, error: 'ملف النسخة غير موجود على وحدة التخزين.' });
+    }
+    if (!stat.isFile()) {
+      return res.status(404).json({ success: false, error: 'ملف النسخة غير صالح.' });
+    }
+
+    res.setHeader('Content-Type', 'application/gzip');
+    res.setHeader('Content-Length', String(stat.size));
+    res.setHeader('Content-Disposition', `attachment; filename="nag3mad-backup-${result.rows[0].id}.tar.gz"`);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', next);
+    stream.pipe(res);
   } catch (err) {
     next(err);
   }
