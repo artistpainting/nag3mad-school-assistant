@@ -12,6 +12,8 @@ const askSchema = z.object({
   inputMethod: z.enum(['text', 'ocr']).optional().default('text'),
   detailed: z.boolean().optional().default(false),
   userApiKey: z.string().trim().max(500).optional().default(''),
+  userAiProvider: z.enum(['gemini', 'openai-compatible']).optional().default('gemini'),
+  userAiModel: z.string().trim().min(2).max(120).optional().default('gemini-2.5-flash'),
 });
 
 export async function getGrades(req, res, next) {
