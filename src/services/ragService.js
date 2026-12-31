@@ -9,9 +9,6 @@ const STOP_WORDS = new Set([
 ]);
 
 class RagService {
-  /**
-   * استخراج الكلمات المفتاحية العربية لبناء استعلام البحث
-   */
   extractSearchTerms(normalizedQuestion) {
     return normalizedQuestion
       .split(/\s+/)
@@ -19,9 +16,6 @@ class RagService {
       .slice(0, 12);
   }
 
-  /**
-   * حساب التشابه الدلالي (Cosine Similarity)
-   */
   cosineSimilarity(vecA, vecB) {
     if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length !== vecB.length) return 0;
     let dot = 0;
@@ -36,14 +30,10 @@ class RagService {
     return dot / (Math.sqrt(normA) * Math.sqrt(normB));
   }
 
-  /**
-   * استرجاع المقاطع الأكثر صلة من كتب الصف والمادة المحددين فقط
-   */
   async retrieveRelevantChunks({ gradeId, subjectId, normalizedQuestion, limit = 5 }) {
     const terms = this.extractSearchTerms(normalizedQuestion);
     if (terms.length === 0) return [];
 
-    // بناء استعلام بحث نصي يجمع بين الكلمات المفتاحية (OR) لمرونة الاسترجاع
     const tsQueryString = terms.map((t) => `${t}:*`).join(' | ');
 
     const textSearchRes = await query(
@@ -71,7 +61,6 @@ class RagService {
 
     let candidates = textSearchRes.rows;
 
-    // بحث احتياطي بالمحارف الجزئية (ILIKE) إذا لم يرجع البحث النصي نتائج كافية
     if (candidates.length === 0 && terms.length > 0) {
       const primaryTerm = terms.sort((a, b) => b.length - a.length)[0];
       const fallbackRes = await query(
@@ -99,7 +88,6 @@ class RagService {
 
     if (candidates.length === 0) return [];
 
-    // تحسين الترتيب باستخدام التشابه الدلالي (Embeddings) إذا كانت متوفرة
     const hasEmbeddings = candidates.some((c) => Array.isArray(c.embedding_vector));
     let questionVector = null;
     if (hasEmbeddings) {
@@ -122,12 +110,8 @@ class RagService {
     return ranked.slice(0, limit);
   }
 
-  /**
-   * طبقة تحقق مستقلة تتأكد من أن كل مرجع مذكور في الإجابة ينتمي فعلياً للمقاطع المسترجعة
-   */
   verifyAnswerAndCitations(rawAiJson, retrievedChunks) {
     const validChunkMap = new Map(retrievedChunks.map((ch) => [ch.chunk_id, ch]));
-
     const verifiedCitations = [];
     const seenKeys = new Set();
 
@@ -151,7 +135,6 @@ class RagService {
       }
     }
 
-    // إذا لم يحدد النموذج معرفات صحيحة رغم تقديم إجابة مدعومة، نرفق أعلى مرجع مسترجع مع تنبيه التحقق
     if (verifiedCitations.length === 0 && rawAiJson.status !== 'insufficient' && retrievedChunks.length > 0) {
       const top = retrievedChunks[0];
       verifiedCitations.push({
@@ -175,15 +158,11 @@ class RagService {
     };
   }
 
-  /**
-   * تنفيذ سؤال الطالب بالكامل وحفظ السجل
-   */
   async answerQuestion({ gradeId, subjectId, questionText, inputMethod = 'text', detailed = false, clientIp = '' }) {
     const startTime = Date.now();
     const cleanedQuestion = cleanDisplayText(questionText);
     const normalizedQuestion = normalizeArabic(cleanedQuestion);
 
-    // التحقق من وجود الصف والمادة وتطابقهما
     const metaRes = await query(
       `SELECT g.name AS grade_name, s.name AS subject_name
        FROM subjects s
@@ -198,7 +177,6 @@ class RagService {
 
     const { grade_name: gradeName, subject_name: subjectName } = metaRes.rows[0];
 
-    // حفظ السؤال في قاعدة البيانات
     const qInsert = await query(
       `INSERT INTO questions (grade_id, subject_id, question_text, normalized_text, input_method, client_ip_hash)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -207,7 +185,6 @@ class RagService {
     );
     const questionId = qInsert.rows[0].id;
 
-    // 1. استرجاع المقاطع من الكتب المفهرسة للصف والمادة
     const chunks = await this.retrieveRelevantChunks({
       gradeId,
       subjectId,
@@ -215,7 +192,6 @@ class RagService {
       limit: 5,
     });
 
-    // 2. إذا لم تتوفر مقاطع مرجعية مطابقة
     if (chunks.length === 0) {
       const noRefMessage = `لم يتم العثور على مرجع موثوق في الكتب المفهرسة لمادة (${subjectName} - ${gradeName}) يجيب عن هذا السؤال. يُرجى التأكد من صياغة السؤال أو مراجعة الكتاب المدرسي المقرر.`;
       const elapsed = Date.now() - startTime;
@@ -236,7 +212,6 @@ class RagService {
       };
     }
 
-    // 3. التحقق من جاهزية مزود الذكاء الاصطناعي
     const aiConfig = await aiService.getConfig();
     if (!aiConfig.enabled || !aiConfig.isConfigured) {
       const unconfiguredMsg =
@@ -268,7 +243,6 @@ class RagService {
       };
     }
 
-    // 4. بناء سياق المراجع المرقمة لتمريرها للنموذج
     const contextBlocks = chunks
       .map(
         (c, idx) =>
@@ -280,3 +254,20 @@ class RagService {
       ? 'قدّم شرحاً واضحاً ومفصلاً خطوة بخطوة مع الالتزام الحرفي بالمراجع المرفقة.'
       : 'اجعل الإجابة مختصرة ومباشرة ومركزة على المطلوب بدقة.';
 
+    const systemPrompt = `أنت "المجيب المدرسي الذكي"، مساعد تعليمي لطلاب المرحلة الثانوية (${gradeName} - مادة ${subjectName}).
+قواعد صارمة لا يجوز مخالفتها:
+1. اعتمد حصرياً على النصوص المرجعية المرفقة أدناه من الكتاب المدرسي المعتمد. لا تستخدم معلوماتك العامة لإضافة حقائق غير موجودة في المراجع.
+2. لا تخترع أي إجابة أو اسم كتاب أو رقم صفحة.
+3. إذا كانت المراجع المرفقة لا تكفي للإجابة عن السؤال، اجعل status = "insufficient" واكتب بوضوح أن المرجع المتاح لا يكفي للإجابة.
+4. إذا كانت المراجع تجيب عن جزء من السؤال فقط، اجعل status = "partial" ووضّح الجزء المؤكد من الكتاب والجزء غير المتوفر.
+5. ${lengthInstruction}
+6. أعد النتيجة بصيغة JSON صالحة فقط بالهيكل التالي دون أي نص خارجه:
+{
+  "status": "supported | partial | insufficient",
+  "answer": "نص الإجابة باللغة العربية المدرسية السليمة",
+  "used_chunk_ids": ["معرفات المقاطع ID التي استندت إليها الإجابة فعلياً"]
+}`;
+
+    const userPrompt = `سؤال الطالب: ${cleanedQuestion}\n\nالمراجع المتاحة من الكتاب المدرسي:\n${contextBlocks}`;
+
+    const aiResponse = await aiService.generateChatCompletion([
