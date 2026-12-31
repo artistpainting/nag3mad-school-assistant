@@ -29,6 +29,13 @@ const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 let currentInputMethod = 'text';
 const USER_API_KEY_STORAGE = 'nag3mad_user_ai_api_key';
 const userApiKeyInput = document.getElementById('userApiKey');
+const userAiProviderInput = document.getElementById('userAiProvider');
+const userAiModelInput = document.getElementById('userAiModel');
+const USER_AI_PROVIDER_STORAGE = 'nag3mad_user_ai_provider';
+const USER_AI_MODEL_STORAGE = 'nag3mad_user_ai_model';
+userAiProviderInput.value = localStorage.getItem(USER_AI_PROVIDER_STORAGE) || 'gemini';
+userAiModelInput.value = localStorage.getItem(USER_AI_MODEL_STORAGE) || 'gemini-2.5-flash';
+userAiProviderInput.addEventListener('change', () => { if (userAiProviderInput.value === 'gemini' && !userAiModelInput.value.startsWith('gemini-')) userAiModelInput.value = 'gemini-2.5-flash'; });
 const userApiKeyStatus = document.getElementById('userApiKeyStatus');
 const savedUserApiKey = localStorage.getItem(USER_API_KEY_STORAGE) || '';
 if (savedUserApiKey) { userApiKeyInput.value = savedUserApiKey; userApiKeyStatus.textContent = 'مفتاح محفوظ على هذا الجهاز.'; }
@@ -36,6 +43,8 @@ document.getElementById('saveUserApiKeyBtn').addEventListener('click', () => {
   const key = userApiKeyInput.value.trim();
   if (key.length < 20) { userApiKeyStatus.textContent = 'المفتاح غير مكتمل؛ تحقق منه لدى مزود الخدمة.'; return; }
   localStorage.setItem(USER_API_KEY_STORAGE, key);
+  localStorage.setItem(USER_AI_PROVIDER_STORAGE, userAiProviderInput.value);
+  localStorage.setItem(USER_AI_MODEL_STORAGE, userAiModelInput.value.trim());
   userApiKeyStatus.textContent = 'حُفظ المفتاح على هذا الجهاز فقط.';
 });
 document.getElementById('removeUserApiKeyBtn').addEventListener('click', () => {
@@ -236,6 +245,8 @@ askBtn.addEventListener('click', async () => {
         inputMethod: currentInputMethod,
         detailed: detailedCheck.checked,
         userApiKey,
+        userAiProvider: userAiProviderInput.value,
+        userAiModel: userAiModelInput.value.trim(),
       }),
     });
 
