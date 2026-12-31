@@ -38,10 +38,8 @@ export async function finishGoogleLogin(req, res) {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        code: String(code),
-        client_id: env.google.clientId,
-        client_secret: env.google.clientSecret,
-        redirect_uri: env.google.redirectUri,
+        code: String(code), client_id: env.google.clientId,
+        client_secret: env.google.clientSecret, redirect_uri: env.google.redirectUri,
         grant_type: 'authorization_code',
       }),
       signal: AbortSignal.timeout(15000),
@@ -52,16 +50,30 @@ export async function finishGoogleLogin(req, res) {
     const verifyResponse = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tokenData.id_token), { signal: AbortSignal.timeout(15000) });
     if (!verifyResponse.ok) throw new Error('تعذر التحقق من هوية Google.');
     const profile = await verifyResponse.json();
-    if (profile.aud !== env.google.clientId || profile.email_verified !== 'true' || !profile.sub || !profile.email) {
-      throw new Error('تعذر تأكيد البريد الإلكتروني لدى Google.');
+    const expiresAt = Number(profile.exp);
+    if (!['accounts.google.com', 'https://accounts.google.com'].includes(profile.iss)
+      || profile.aud !== env.google.clientId
+      || profile.email_verified !== 'true'
+      || !profile.sub || !profile.email
+      || !Number.isFinite(expiresAt) || expiresAt * 1000 <= Date.now()) {
+      throw new Error('تعذر تأكيد هوية Google والبريد الإلكتروني.');
     }
+
     const role = await query("SELECT id FROM roles WHERE name='student' LIMIT 1");
     if (!role.rows.length) throw new Error('دور المستخدم غير مهيأ؛ أعد تشغيل تهيئة قاعدة البيانات.');
-    const existing = await query('SELECT id, role_id FROM users WHERE LOWER(email)=LOWER($1) LIMIT 1', [profile.email]);
+    const existing = await query(
+      `SELECT u.id, u.role_id, u.google_sub, u.is_active, r.name AS role
+       FROM users u LEFT JOIN roles r ON r.id=u.role_id
+       WHERE LOWER(u.email)=LOWER($1) LIMIT 1`,
+      [profile.email]
+    );
     if (existing.rows.length) {
-      const admin = await query("SELECT 1 FROM roles WHERE id=$1 AND name='admin'", [existing.rows[0].role_id]);
-      if (admin.rows.length) throw new Error('هذا البريد مخصص لحساب الإدارة. استخدم صفحة الأدمن.');
+      const row = existing.rows[0];
+      if (row.role !== 'student') throw new Error('هذا البريد مرتبط بحساب غير طلابي. استخدم صفحة الدخول المخصصة له.');
+      if (!row.is_active) throw new Error('هذا الحساب غير مفعّل. تواصل مع إدارة المنصة.');
+      if (row.google_sub && row.google_sub !== profile.sub) throw new Error('هذا البريد مرتبط مسبقاً بحساب Google آخر.');
     }
+
     const userResult = await query(
       `INSERT INTO users (email, password_hash, full_name, role_id, google_sub, is_active)
        VALUES ($1, NULL, $2, $3, $4, TRUE)
@@ -69,13 +81,17 @@ export async function finishGoogleLogin(req, res) {
          google_sub = COALESCE(users.google_sub, EXCLUDED.google_sub),
          full_name = EXCLUDED.full_name,
          updated_at = NOW()
+       WHERE users.google_sub IS NULL OR users.google_sub = EXCLUDED.google_sub
        RETURNING id, email, full_name, is_active`,
       [profile.email.toLowerCase(), profile.name || profile.email, role.rows[0].id, profile.sub]
     );
+    if (!userResult.rows.length) throw new Error('تعذر ربط حساب Google بهذا المستخدم بأمان.');
     const user = userResult.rows[0];
     if (!user.is_active) throw new Error('هذا الحساب غير مفعّل. تواصل مع إدارة المنصة.');
+
     req.session.regenerate((err) => {
       if (err) return redirectWithError(res, 'تعذر إنشاء جلسة الدخول.');
+      req.session.csrfToken = crypto.randomBytes(24).toString('hex');
       req.session.user = { id: user.id, email: user.email, fullName: user.full_name, role: 'student', authProvider: 'google' };
       req.session.save((saveErr) => {
         if (saveErr) return redirectWithError(res, 'تعذر حفظ جلسة الدخول.');
@@ -91,10 +107,13 @@ export async function finishGoogleLogin(req, res) {
 export function getCurrentUser(req, res) {
   const user = req.session?.user;
   if (!user || user.role !== 'student') return res.json({ success: true, authenticated: false });
-  res.json({ success: true, authenticated: true, data: { email: user.email, fullName: user.fullName } });
+  res.json({ success: true, authenticated: true, data: { email: user.email, fullName: user.fullName, csrfToken: req.session.csrfToken } });
 }
 
 export function logoutUser(req, res) {
+  if (!req.session?.user || req.session.user.role !== 'student') {
+    return res.status(401).json({ success: false, error: 'سجّل الدخول أولاً.' });
+  }
   req.session.destroy(() => {
     res.clearCookie('nag3mad.sid');
     res.json({ success: true });
