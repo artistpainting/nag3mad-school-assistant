@@ -35,7 +35,7 @@ class BackupService {
       if (!env.databaseUrl) throw new Error('DATABASE_URL غير مضبوط.');
       await run('pg_dump', ['--no-owner','--no-acl','--format=custom','--file',dumpFile,env.databaseUrl]);
       const storagePath = path.resolve(env.storage.localPath);
-      await run('tar', ['-czf',archiveFile,'-C',workDir,'database.dump','-C',path.dirname(storagePath),path.basename(storagePath)]);
+      await run('tar', ['-czf',archiveFile,'-C',workDir,'database.dump','--exclude=backups','-C',path.dirname(storagePath),path.basename(storagePath)]);
       const stat = await fs.stat(archiveFile);
       const relative = path.relative(path.resolve(env.storage.localPath), archiveFile);
       const updated = await query(
