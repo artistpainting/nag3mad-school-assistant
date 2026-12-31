@@ -30,14 +30,16 @@ class AiService {
 
   async generateChatCompletion(messages, overrideOptions = {}) {
     const config = await this.getConfig();
+    const requestApiKey = typeof overrideOptions.apiKey === 'string' ? overrideOptions.apiKey.trim() : '';
+    const apiKey = requestApiKey || config.apiKey;
     if (!config.enabled) throw new Error('AI_DISABLED');
-    if (!config.isConfigured) throw new Error('AI_UNCONFIGURED');
+    if (!apiKey || apiKey.length < 20) throw new Error('USER_API_KEY_REQUIRED');
 
     const response = await fetch(`${config.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model: overrideOptions.model || config.model,
