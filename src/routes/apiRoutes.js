@@ -38,6 +38,7 @@ import {
 } from '../controllers/adminController.js';
 import { requireAdmin, verifyCsrf } from '../middlewares/auth.js';
 import { askLimiter, ocrLimiter, loginLimiter } from '../middlewares/rateLimiter.js';
+import { startGoogleLogin, finishGoogleLogin, getCurrentUser, logoutUser } from '../controllers/googleAuthController.js';
 
 const router = Router();
 
@@ -52,6 +53,10 @@ const uploadBookFile = multer({
 });
 
 router.get('/health', getHealth);
+router.get('/auth/google', startGoogleLogin);
+router.get('/auth/google/callback', finishGoogleLogin);
+router.get('/auth/me', getCurrentUser);
+router.post('/auth/logout', logoutUser);
 router.get('/grades', getGrades);
 router.get('/subjects', getSubjects);
 router.post('/ask', askLimiter, askQuestion);
