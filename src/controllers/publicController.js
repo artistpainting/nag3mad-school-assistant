@@ -33,7 +33,11 @@ export async function getSubjects(req, res, next) {
         return res.status(400).json({ success: false, error: 'معرّف الصف غير صالح.' });
       }
       const result = await query(
-        `SELECT id, grade_id, name FROM subjects WHERE grade_id = $1 AND is_active = TRUE ORDER BY sort_order ASC, name ASC`,
+        `SELECT s.id, s.grade_id, s.name
+         FROM subjects s
+         INNER JOIN grades g ON g.id = s.grade_id
+         WHERE s.grade_id = $1 AND s.is_active = TRUE AND g.is_active = TRUE
+         ORDER BY s.sort_order ASC, s.name ASC`,
         [gradeId]
       );
       return res.json({ success: true, data: result.rows });
@@ -44,7 +48,7 @@ export async function getSubjects(req, res, next) {
        FROM subjects s
        INNER JOIN grades g ON g.id = s.grade_id
        WHERE s.is_active = TRUE AND g.is_active = TRUE
-       ORDER BY g.sort_order ASC, s.name ASC`
+       ORDER BY g.sort_order ASC, s.sort_order ASC, s.name ASC`
     );
     res.json({ success: true, data: result.rows });
   } catch (err) {
