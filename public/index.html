@@ -60,8 +60,12 @@
 
       <details class="form-group" style="border:1px solid #dbe3ea;border-radius:10px;padding:12px;margin:12px 0;">
         <summary style="cursor:pointer;font-weight:700;">إعداد مفتاح الذكاء الاصطناعي الخاص بي</summary>
-        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">استخدم مفتاح API من حسابك لدى مزود متوافق مع واجهة OpenAI. تُرسل الطلبات بمفتاحك مباشرة، ولا يُحفظ المفتاح في قاعدة بيانات المنصة.</p>
-        <label for="userApiKey">مفتاح API الخاص بك</label>
+        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">يعمل الذكاء الاصطناعي بمفتاح API الخاص بك. لا يكفي البريد الإلكتروني أو تسجيل Google وحدهما لتشغيل Gemini API أو نقل الفوترة؛ أنشئ مفتاحاً من Google AI Studio والصقه هنا. لا يُحفظ المفتاح في قاعدة بيانات المنصة.</p>
+        <label for="userAiProvider">مزود الذكاء الاصطناعي</label>
+        <select id="userAiProvider"><option value="gemini">Google Gemini</option><option value="openai-compatible">مزود متوافق مع OpenAI</option></select>
+        <label for="userAiModel" style="margin-top:8px;">اسم النموذج</label>
+        <input type="text" id="userAiModel" value="gemini-2.5-flash" autocomplete="off" />
+        <label for="userApiKey" style="margin-top:8px;">مفتاح API الخاص بك</label>
         <input type="password" id="userApiKey" autocomplete="off" placeholder="الصق مفتاح API هنا" />
         <div class="btn-group" style="margin-top:8px;">
           <button type="button" id="saveUserApiKeyBtn" class="btn btn-secondary btn-sm">حفظ المفتاح على هذا الجهاز</button>
