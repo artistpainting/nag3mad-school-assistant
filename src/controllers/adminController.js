@@ -242,9 +242,9 @@ export async function listSubjects(req, res, next) {
        INNER JOIN grades g ON g.id = s.grade_id
        LEFT JOIN books b ON b.subject_id = s.id
        GROUP BY s.id, g.name, g.sort_order
-       ORDER BY g.sort_order ASC, s.name ASC`
+       ORDER BY g.sort_order ASC, s.sort_order ASC, s.name ASC`
     );
-    res.json({ success: true, data: result.rows });
+    return res.json({ success: true, data: result.rows });
   } catch (err) {
     next(err);
   }
@@ -255,17 +255,30 @@ export async function createSubject(req, res, next) {
     const schema = z.object({
       gradeId: z.string().uuid(),
       name: z.string().trim().min(2).max(150),
+      sortOrder: z.number().int().min(0).optional(),
       isActive: z.boolean().optional().default(true),
     });
     const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ success: false, error: 'بيانات المادة غير صالحة.' });
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, error: 'بيانات المادة غير صالحة.' });
+    }
+
+    const grade = await query('SELECT id FROM grades WHERE id = $1 AND is_active = TRUE', [parsed.data.gradeId]);
+    if (!grade.rows.length) {
+      return res.status(400).json({ success: false, error: 'الصف المحدد غير موجود أو غير مفعّل.' });
+    }
+
+    const nextOrder = parsed.data.sortOrder ?? (
+      await query('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM subjects WHERE grade_id = $1', [parsed.data.gradeId])
+    ).rows[0].next_order;
 
     const ins = await query(
-      `INSERT INTO subjects (grade_id, name, is_active) VALUES ($1, $2, $3) RETURNING *`,
-      [parsed.data.gradeId, parsed.data.name, parsed.data.isActive]
+      `INSERT INTO subjects (grade_id, name, sort_order, is_active)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [parsed.data.gradeId, parsed.data.name, nextOrder, parsed.data.isActive]
     );
     await logAudit(req, { action: 'create_subject', entityType: 'subject', entityId: ins.rows[0].id });
-    res.status(201).json({ success: true, data: ins.rows[0] });
+    return res.status(201).json({ success: true, data: ins.rows[0] });
   } catch (err) {
     next(err);
   }
@@ -277,22 +290,49 @@ export async function updateSubject(req, res, next) {
     const schema = z.object({
       gradeId: z.string().uuid().optional(),
       name: z.string().trim().min(2).max(150).optional(),
+      sortOrder: z.number().int().min(0).optional(),
       isActive: z.boolean().optional(),
     });
     const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ success: false, error: 'بيانات التعديل غير صالحة.' });
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, error: 'بيانات التعديل غير صالحة.' });
+    }
 
-    const cur = await query(`SELECT * FROM subjects WHERE id = $1`, [id]);
-    if (cur.rows.length === 0) return res.status(404).json({ success: false, error: 'المادة غير موجودة.' });
+    const cur = await query('SELECT * FROM subjects WHERE id = $1', [id]);
+    if (!cur.rows.length) {
+      return res.status(404).json({ success: false, error: 'المادة غير موجودة.' });
+    }
 
-    const s = cur.rows[0];
+    const current = cur.rows[0];
+    const nextGradeId = parsed.data.gradeId ?? current.grade_id;
+    if (nextGradeId !== current.grade_id) {
+      const linkedBooks = await query('SELECT COUNT(*)::int AS count FROM books WHERE subject_id = $1', [id]);
+      if (linkedBooks.rows[0].count > 0) {
+        return res.status(409).json({
+          success: false,
+          error: 'لا يمكن نقل المادة إلى صف آخر لوجود كتب مرتبطة بها. احذف الكتب أو أعد ربطها أولاً.',
+        });
+      }
+      const grade = await query('SELECT id FROM grades WHERE id = $1 AND is_active = TRUE', [nextGradeId]);
+      if (!grade.rows.length) {
+        return res.status(400).json({ success: false, error: 'الصف المحدد غير موجود أو غير مفعّل.' });
+      }
+    }
+
     const updated = await query(
-      `UPDATE subjects SET grade_id = $2, name = $3, is_active = $4, updated_at = NOW() WHERE id = $1 RETURNING *`,
-      [id, parsed.data.gradeId ?? s.grade_id, parsed.data.name ?? s.name, parsed.data.isActive ?? s.is_active]
+      `UPDATE subjects
+       SET grade_id = $2, name = $3, sort_order = $4, is_active = $5, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [
+        id,
+        nextGradeId,
+        parsed.data.name ?? current.name,
+        parsed.data.sortOrder ?? current.sort_order,
+        parsed.data.isActive ?? current.is_active,
+      ]
     );
     await logAudit(req, { action: 'update_subject', entityType: 'subject', entityId: id });
-
-    res.json({ success: true, data: updated.rows[0] });
+    return res.json({ success: true, data: updated.rows[0] });
   } catch (err) {
     next(err);
   }
@@ -302,13 +342,24 @@ export async function deleteSubject(req, res, next) {
   try {
     const { id } = req.params;
     const used = await query('SELECT COUNT(*)::int AS count FROM books WHERE subject_id = $1', [id]);
-    if (used.rows[0].count > 0) {
-      return res.status(400).json({ success: false, error: 'لا يمكن حذف المادة لارتباطها بكتب مدرسية.' });
+    if (!used.rows.length || used.rows[0].count > 0) {
+      return res.status(409).json({
+        success: false,
+        error: used.rows[0]?.count
+          ? `لا يمكن حذف المادة لارتباطها بـ (${used.rows[0].count}) كتاب. عطّل المادة بدلاً من حذفها.`
+          : 'المادة غير موجودة.',
+      });
     }
-    await query('DELETE FROM subjects WHERE id = $1', [id]);
+
+    const deleted = await query('DELETE FROM subjects WHERE id = $1 RETURNING id', [id]);
+    if (!deleted.rows.length) {
+      return res.status(404).json({ success: false, error: 'المادة غير موجودة.' });
+    }
     await logAudit(req, { action: 'delete_subject', entityType: 'subject', entityId: id });
-    res.json({ success: true, message: 'تم حذف المادة.' });
-  } catch (err) { next(err); }
+    return res.json({ success: true, message: 'تم حذف المادة.' });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function listBooks(req, res, next) {
