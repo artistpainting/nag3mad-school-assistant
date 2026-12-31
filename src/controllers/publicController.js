@@ -4,6 +4,7 @@ import { ragService } from '../services/ragService.js';
 import { ocrService } from '../services/ocrService.js';
 import { aiService } from '../services/aiService.js';
 import { storageService } from '../services/storageService.js';
+import { loadUserAiKey } from './userAiKeyController.js';
 
 const askSchema = z.object({
   gradeId: z.string().uuid('معرّف الصف الدراسي غير صالح'),
@@ -11,9 +12,6 @@ const askSchema = z.object({
   question: z.string().trim().min(3, 'السؤال قصير جداً').max(2000, 'السؤال طويل جداً'),
   inputMethod: z.enum(['text', 'ocr']).optional().default('text'),
   detailed: z.boolean().optional().default(false),
-  userApiKey: z.string().trim().max(500).optional().default(''),
-  userAiProvider: z.enum(['gemini', 'openai-compatible']).optional().default('gemini'),
-  userAiModel: z.string().trim().min(2).max(120).optional().default('gemini-2.5-flash'),
 });
 
 export async function getGrades(req, res, next) {
@@ -70,11 +68,16 @@ export async function askQuestion(req, res, next) {
     }
 
     const clientIp = req.ip || req.headers['x-forwarded-for'] || '';
+    const personalAi = req.session?.user?.role === 'student'
+      ? await loadUserAiKey(req.session.user.id)
+      : null;
     const result = await ragService.answerQuestion({
       ...parsed.data,
       questionText: parsed.data.question,
       clientIp: String(clientIp),
-      userApiKey: parsed.data.userApiKey,
+      userApiKey: personalAi?.apiKey || '',
+      userAiProvider: personalAi?.provider || 'gemini',
+      userAiModel: personalAi?.model || 'gemini-2.5-flash',
     });
 
     res.json({ success: true, data: result });
