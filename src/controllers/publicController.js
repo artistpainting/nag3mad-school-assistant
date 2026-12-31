@@ -11,7 +11,7 @@ const askSchema = z.object({
   question: z.string().trim().min(3, 'السؤال قصير جداً').max(2000, 'السؤال طويل جداً'),
   inputMethod: z.enum(['text', 'ocr']).optional().default('text'),
   detailed: z.boolean().optional().default(false),
-  userApiKey: z.string().trim().min(20, 'مفتاح API غير صالح').max(500).optional().default(''),
+  userApiKey: z.string().trim().max(500).optional().default(''),
 });
 
 export async function getGrades(req, res, next) {
