@@ -4,6 +4,8 @@ import { env } from '../config/env.js';
 
 export async function runSeed() {
   await withTransaction(async (client) => {
+    await client.query(`INSERT INTO roles (name, description) VALUES ('student', 'مستخدم المجيب المدرسي') ON CONFLICT (name) DO NOTHING`);
+
     // 1. إنشاء دور المشرف
     const roleRes = await client.query(
       `INSERT INTO roles (name, description)
