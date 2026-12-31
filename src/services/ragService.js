@@ -109,7 +109,7 @@ class RagService {
     }
 
     if (!userApiKey || userApiKey.trim().length < 20) {
-      const unconfiguredMsg = 'خدمة الإجابة الذكية غير مهيأة حالياً لعدم توفر مفتاح الذكاء الاصطناعي. تم العثور على مقاطع ذات صلة في الكتاب المدرسي.';
+      const unconfiguredMsg = 'لم تُفعّل الإجابة بالذكاء الاصطناعي بعد؛ أجرينا بحثاً مجانياً في الكتاب وأرفقنا المقاطع والصفحات الأقرب لسؤالك.';
       const elapsed = Date.now() - startTime;
       const fallbackCitations = chunks.slice(0, 2).map((c) => ({ bookId: c.book_id, bookTitle: c.book_title, pageNumber: c.page_number, semester: c.semester, editionYear: c.edition_year, snippet: c.content.slice(0, 180) + '...' }));
       await query(`INSERT INTO answer_logs (question_id, answer_text, citations, confidence_status, model_used, response_time_ms) VALUES ($1, $2, $3::jsonb, 'unconfigured', 'none', $4)`, [questionId, unconfiguredMsg, JSON.stringify(fallbackCitations), elapsed]);
