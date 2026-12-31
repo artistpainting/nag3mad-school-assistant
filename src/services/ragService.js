@@ -46,13 +46,9 @@ class RagService {
     }
     if (candidates.length === 0) return [];
 
-    const hasEmbeddings = candidates.some((c) => Array.isArray(c.embedding_vector));
-    const questionVector = hasEmbeddings ? await aiService.createEmbedding(normalizedQuestion) : null;
-
-    return candidates.map((item) => {
-      const semanticScore = (questionVector && Array.isArray(item.embedding_vector)) ? Math.max(0, this.cosineSimilarity(questionVector, item.embedding_vector)) : 0;
-      return { ...item, score: Number(item.text_score || 0) + semanticScore * 1.5 };
-    }).sort((a, b) => b.score - a.score).slice(0, limit);
+    // User-funded mode: retrieval is lexical and does not call the platform AI key.
+    return candidates.map((item) => ({ ...item, score: Number(item.text_score || 0) }))
+      .sort((a, b) => b.score - a.score).slice(0, limit);
   }
 
   verifyAnswerAndCitations(rawAiJson, retrievedChunks) {
@@ -86,7 +82,7 @@ class RagService {
     return { answer: cleanDisplayText(rawAiJson.answer || ''), status, citations: status === 'insufficient' ? [] : verifiedCitations, verified: true };
   }
 
-  async answerQuestion({ gradeId, subjectId, questionText, inputMethod = 'text', detailed = false, clientIp = '' }) {
+  async answerQuestion({ gradeId, subjectId, questionText, inputMethod = 'text', detailed = false, clientIp = '', userApiKey = '' }) {
     const startTime = Date.now();
     const cleanedQuestion = cleanDisplayText(questionText);
     const normalizedQuestion = normalizeArabic(cleanedQuestion);
@@ -113,7 +109,7 @@ class RagService {
     }
 
     const aiConfig = await aiService.getConfig();
-    if (!aiConfig.enabled || !aiConfig.isConfigured) {
+    if (!aiConfig.enabled || !userApiKey || userApiKey.trim().length < 20) {
       const unconfiguredMsg = 'خدمة الإجابة الذكية غير مهيأة حالياً لعدم توفر مفتاح الذكاء الاصطناعي. تم العثور على مقاطع ذات صلة في الكتاب المدرسي.';
       const elapsed = Date.now() - startTime;
       const fallbackCitations = chunks.slice(0, 2).map((c) => ({ bookId: c.book_id, bookTitle: c.book_title, pageNumber: c.page_number, semester: c.semester, editionYear: c.edition_year, snippet: c.content.slice(0, 180) + '...' }));
@@ -128,7 +124,7 @@ class RagService {
     const aiResponse = await aiService.generateChatCompletion([
       { role: 'system', content: systemPrompt },
       { role: 'user', content: `سؤال الطالب: ${cleanedQuestion}\n\nالمراجع:\n${contextBlocks}` },
-    ]);
+    ], { apiKey: userApiKey });
 
     let parsedJson;
     try {
