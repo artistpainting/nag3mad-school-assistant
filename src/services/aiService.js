@@ -45,6 +45,7 @@ class AiService {
         max_tokens: overrideOptions.maxTokens || config.maxTokens,
         temperature: overrideOptions.temperature ?? config.temperature,
       }),
+      signal: AbortSignal.timeout(45000),
     });
 
     if (!response.ok) {
@@ -72,6 +73,7 @@ class AiService {
           model: 'text-embedding-3-small',
           input: text.slice(0, 4000),
         }),
+        signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) return null;
       const data = await response.json();
