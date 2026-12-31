@@ -9,6 +9,7 @@ export const env = {
   sessionSecret: process.env.SESSION_SECRET || 'dev-insecure-secret-change-me',
   adminEmail: process.env.ADMIN_EMAIL,
   adminPassword: process.env.ADMIN_PASSWORD,
+  userKeysEncryptionKey: process.env.USER_KEYS_ENCRYPTION_KEY || '',
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
