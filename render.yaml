@@ -30,7 +30,7 @@ services:
       - key: AI_API_KEY
         sync: false
       - key: AI_BASE_URL
-        value: https://openai.com
+        value: https://api.openai.com/v1
       - key: AI_MODEL
         value: gpt-4o-mini
       - key: OCR_PROVIDER
