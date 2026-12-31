@@ -33,6 +33,8 @@ import {
   testAiConnection,
   getSystemLogs,
   triggerBackup,
+  listBackups,
+  downloadBackup,
 } from '../controllers/adminController.js';
 import { requireAdmin, verifyCsrf } from '../middlewares/auth.js';
 import { askLimiter, ocrLimiter, loginLimiter } from '../middlewares/rateLimiter.js';
@@ -86,6 +88,8 @@ router.put('/admin/settings/ai', requireAdmin, verifyCsrf, updateAiSettings);
 router.post('/admin/settings/ai/test', requireAdmin, verifyCsrf, testAiConnection);
 
 router.get('/admin/logs', requireAdmin, getSystemLogs);
+router.get('/admin/backups', requireAdmin, listBackups);
+router.get('/admin/backups/:id/download', requireAdmin, downloadBackup);
 router.post('/admin/backup', requireAdmin, verifyCsrf, triggerBackup);
 
 export default router;
