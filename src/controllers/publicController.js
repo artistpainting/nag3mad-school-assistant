@@ -33,7 +33,7 @@ export async function getSubjects(req, res, next) {
         return res.status(400).json({ success: false, error: 'معرّف الصف غير صالح.' });
       }
       const result = await query(
-        `SELECT id, grade_id, name FROM subjects WHERE grade_id = $1 AND is_active = TRUE ORDER BY name ASC`,
+        `SELECT id, grade_id, name FROM subjects WHERE grade_id = $1 AND is_active = TRUE ORDER BY sort_order ASC, name ASC`,
         [gradeId]
       );
       return res.json({ success: true, data: result.rows });
