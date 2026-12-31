@@ -365,9 +365,13 @@ export async function deleteSubject(req, res, next) {
 export async function listBooks(req, res, next) {
   try {
     const result = await query(
-      `SELECT b.*, g.name AS grade_name, s.name AS subject_name
-       FROM books b JOIN grades g ON g.id=b.grade_id
-       JOIN subjects s ON s.id=b.subject_id
+      `SELECT b.*, g.name AS grade_name, s.name AS subject_name,
+              src.name AS source_name,
+              (SELECT COUNT(*)::int FROM book_chunks c WHERE c.book_id = b.id) AS chunks_count
+       FROM books b
+       JOIN grades g ON g.id = b.grade_id
+       JOIN subjects s ON s.id = b.subject_id
+       LEFT JOIN book_sources src ON src.id = b.source_id
        ORDER BY b.created_at DESC`
     );
     res.json({ success: true, data: result.rows });
