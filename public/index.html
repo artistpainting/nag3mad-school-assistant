@@ -58,6 +58,18 @@
         </div>
       </div>
 
+      <details class="form-group" style="border:1px solid #dbe3ea;border-radius:10px;padding:12px;margin:12px 0;">
+        <summary style="cursor:pointer;font-weight:700;">إعداد مفتاح الذكاء الاصطناعي الخاص بي</summary>
+        <p style="font-size:.9rem;color:var(--text-muted);margin:10px 0;">استخدم مفتاح API من حسابك لدى مزود متوافق مع واجهة OpenAI. تُرسل الطلبات بمفتاحك مباشرة، ولا يُحفظ المفتاح في قاعدة بيانات المنصة.</p>
+        <label for="userApiKey">مفتاح API الخاص بك</label>
+        <input type="password" id="userApiKey" autocomplete="off" placeholder="الصق مفتاح API هنا" />
+        <div class="btn-group" style="margin-top:8px;">
+          <button type="button" id="saveUserApiKeyBtn" class="btn btn-secondary btn-sm">حفظ المفتاح على هذا الجهاز</button>
+          <button type="button" id="removeUserApiKeyBtn" class="btn btn-outline btn-sm">حذف المفتاح</button>
+        </div>
+        <small id="userApiKeyStatus" style="display:block;margin-top:8px;color:var(--text-muted);">لم يُضف مفتاح بعد.</small>
+      </details>
+
       <div class="form-group">
         <label for="questionInput">3. اكتب سؤالك أو الصقه هنا (أو عدّل النص المستخرج من الصورة):</label>
         <textarea id="questionInput" placeholder="اكتب سؤالك بوضوح هنا... مثال: ما هو تعريف الحركة التوافقية البسيطة؟"></textarea>
