@@ -108,6 +108,49 @@
         </div>
 
         <div class="card">
+          <h3 class="card-title">استيراد كتاب من رابط مباشر</h3>
+          <p class="text-muted">يمكن استيراد ملف PDF أو DOCX أو TXT أو صورة من رابط HTTPS مباشر. يجب أن يكون الرابط لملف قابل للتنزيل وليس صفحة ويب عادية.</p>
+          <form id="importBookUrlForm">
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="importBookUrl">رابط الملف</label>
+                <input type="url" id="importBookUrl" placeholder="https://example.com/book.pdf" required />
+              </div>
+              <div class="form-group">
+                <label for="importBookTitle">عنوان الكتاب</label>
+                <input type="text" id="importBookTitle" placeholder="عنوان الكتاب" minlength="2" required />
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="importBookGrade">الصف الدراسي</label>
+                <select id="importBookGrade" required></select>
+              </div>
+              <div class="form-group">
+                <label for="importBookSubject">المادة الدراسية</label>
+                <select id="importBookSubject" required disabled><option value="">اختر الصف أولاً</option></select>
+              </div>
+              <div class="form-group">
+                <label for="importBookSource">المصدر المسجل (اختياري)</label>
+                <select id="importBookSource"><option value="">بدون مصدر</option></select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="importBookSemester">الفصل الدراسي</label>
+                <input type="text" id="importBookSemester" value="الأول والثاني" />
+              </div>
+              <div class="form-group">
+                <label for="importBookYear">سنة الإصدار</label>
+                <input type="text" id="importBookYear" value="2025" />
+              </div>
+            </div>
+            <button type="submit" id="importBookUrlBtn" class="btn btn-secondary">استيراد الكتاب وفهرسته</button>
+            <div id="importBookUrlResult" class="alert hidden" style="margin-top:12px"></div>
+          </form>
+        </div>
+
+        <div class="card">
           <h3 class="card-title">قائمة الكتب المرفوعة</h3>
           <div class="table-wrap">
             <table>
