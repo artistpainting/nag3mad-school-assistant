@@ -27,6 +27,26 @@ const historyList = document.getElementById('historyList');
 const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
 let currentInputMethod = 'text';
+const googleUserLabel = document.getElementById('googleUserLabel');
+const googleLoginBtn = document.getElementById('googleLoginBtn');
+const googleLogoutBtn = document.getElementById('googleLogoutBtn');
+async function refreshGoogleUser() {
+  try {
+    const response = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    const result = await response.json();
+    if (result.success && result.authenticated) {
+      googleUserLabel.textContent = result.data.fullName || result.data.email;
+      googleLoginBtn.classList.add('hidden');
+      googleLogoutBtn.classList.remove('hidden');
+    } else {
+      googleUserLabel.textContent = 'سجّل الدخول لحفظ هويتك';
+    }
+  } catch { googleUserLabel.textContent = 'تعذر التحقق من تسجيل الدخول'; }
+}
+googleLogoutBtn.addEventListener('click', async () => {
+  try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } finally { location.reload(); }
+});
+refreshGoogleUser();
 const USER_API_KEY_STORAGE = 'nag3mad_user_ai_api_key';
 const userApiKeyInput = document.getElementById('userApiKey');
 const userAiProviderInput = document.getElementById('userAiProvider');
@@ -229,7 +249,7 @@ askBtn.addEventListener('click', async () => {
   if (question.length < 3) return showAlert('يُرجى كتابة السؤال بوضوح.', 'warning');
 
   const userApiKey = userApiKeyInput.value.trim() || localStorage.getItem(USER_API_KEY_STORAGE) || '';
-  if (userApiKey.length < 20) return showAlert('أضف مفتاح API الخاص بك أولاً من إعدادات الذكاء الاصطناعي؛ لن يُستخدم رصيد المنصة.', 'warning');
+  if (userApiKey.length < 20) { document.getElementById('aiKeyDetails').open = true; return showAlert('أكمل إعداد Gemini مرة واحدة بإضافة مفتاح API الخاص بك. تسجيل Google لا يحتاج كلمة مرور ولا يغني عن مفتاح Gemini API.', 'warning'); }
 
   askBtn.disabled = true;
   loadingBox.classList.remove('hidden');
