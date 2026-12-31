@@ -39,6 +39,7 @@ import {
 import { requireAdmin, verifyCsrf } from '../middlewares/auth.js';
 import { askLimiter, ocrLimiter, loginLimiter } from '../middlewares/rateLimiter.js';
 import { startGoogleLogin, finishGoogleLogin, getCurrentUser, logoutUser } from '../controllers/googleAuthController.js';
+import { getUserAiKeyStatus, saveUserAiKey, deleteUserAiKey } from '../controllers/userAiKeyController.js';
 
 const router = Router();
 
@@ -56,7 +57,10 @@ router.get('/health', getHealth);
 router.get('/auth/google', startGoogleLogin);
 router.get('/auth/google/callback', finishGoogleLogin);
 router.get('/auth/me', getCurrentUser);
-router.post('/auth/logout', logoutUser);
+router.get('/auth/ai-key', getUserAiKeyStatus);
+router.put('/auth/ai-key', verifyCsrf, saveUserAiKey);
+router.delete('/auth/ai-key', verifyCsrf, deleteUserAiKey);
+router.post('/auth/logout', verifyCsrf, logoutUser);
 router.get('/grades', getGrades);
 router.get('/subjects', getSubjects);
 router.post('/ask', askLimiter, askQuestion);
