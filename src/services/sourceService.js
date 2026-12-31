@@ -100,6 +100,13 @@ class SourceService {
   async importFromDirectUrl(data) {
     const source = data.sourceId ? await query('SELECT id FROM book_sources WHERE id=$1', [data.sourceId]) : { rows: [] };
     if (data.sourceId && !source.rows.length) throw new Error('المصدر المحدد غير موجود.');
+    const subject = await query(
+      `SELECT s.id FROM subjects s
+       INNER JOIN grades g ON g.id = s.grade_id
+       WHERE s.id = $1 AND s.grade_id = $2 AND s.is_active = TRUE AND g.is_active = TRUE`,
+      [data.subjectId, data.gradeId]
+    );
+    if (!subject.rows.length) throw new Error('المادة المحددة لا تتبع الصف المختار أو أنها غير مفعّلة.');
     const downloaded = await fetchSafe(data.directUrl);
     const url = new URL(downloaded.finalUrl);
     const rawName = decodeURIComponent(url.pathname.split('/').pop() || 'curriculum-file');
