@@ -45,11 +45,13 @@ CREATE TABLE IF NOT EXISTS subjects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   grade_id UUID NOT NULL REFERENCES grades(id) ON DELETE RESTRICT,
   name VARCHAR(150) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
   is_active BOOLEAN DEFAULT TRUE,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE(grade_id, name)
 );
+ALTER TABLE subjects ADD COLUMN IF NOT EXISTS sort_order INT NOT NULL DEFAULT 0;
 
 -- مصادر المناهج
 CREATE TABLE IF NOT EXISTS book_sources (
