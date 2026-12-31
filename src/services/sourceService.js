@@ -30,26 +30,53 @@ async function validatePublicUrl(value) {
 
 async function fetchSafe(urlValue) {
   let url = urlValue;
+  const maxBytes = 60 * 1024 * 1024;
   for (let hop = 0; hop < 4; hop++) {
     await validatePublicUrl(url);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20000);
-    let response;
     try {
-      response = await fetch(url, { method: 'GET', redirect: 'manual', signal: controller.signal, headers: { 'User-Agent': 'Nag3madSchoolAssistant/1.0' } });
-    } finally { clearTimeout(timer); }
-    if ([301,302,303,307,308].includes(response.status)) {
-      const location = response.headers.get('location');
-      if (!location) throw new Error('تحويل المصدر غير صالح.');
-      url = new URL(location, url).toString();
-      continue;
+      const response = await fetch(url, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Nag3madSchoolAssistant/1.0' },
+      });
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get('location');
+        if (!location) throw new Error('تحويل المصدر غير صالح.');
+        url = new URL(location, url).toString();
+        continue;
+      }
+      if (!response.ok) throw new Error(`تعذر تنزيل المصدر (HTTP ${response.status}).`);
+      const declaredLength = Number(response.headers.get('content-length') || 0);
+      if (declaredLength > maxBytes) throw new Error('حجم الملف يتجاوز 60 ميغابايت.');
+      if (!response.body) throw new Error('المصدر لم يُرجع محتوى قابلاً للتنزيل.');
+
+      const reader = response.body.getReader();
+      const chunks = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new Error('حجم الملف يتجاوز 60 ميغابايت.');
+        }
+        chunks.push(Buffer.from(value));
+      }
+      return {
+        buffer: Buffer.concat(chunks, total),
+        contentType: response.headers.get('content-type') || 'application/octet-stream',
+        finalUrl: url,
+      };
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('انتهت مهلة تنزيل الملف من المصدر.');
+      throw error;
+    } finally {
+      clearTimeout(timer);
     }
-    if (!response.ok) throw new Error(`تعذر تنزيل المصدر (HTTP ${response.status}).`);
-    const length = Number(response.headers.get('content-length') || 0);
-    if (length > 60 * 1024 * 1024) throw new Error('حجم الملف يتجاوز 60 ميغابايت.');
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length > 60 * 1024 * 1024) throw new Error('حجم الملف يتجاوز 60 ميغابايت.');
-    return { buffer: bytes, contentType: response.headers.get('content-type') || 'application/octet-stream', finalUrl: url };
   }
   throw new Error('تجاوز الرابط عدد التحويلات المسموح.');
 }
