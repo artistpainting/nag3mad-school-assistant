@@ -52,12 +52,24 @@ export async function runSeed() {
 
     for (const [gradeName, subjects] of Object.entries(subjectsByGrade)) {
       const gId = gradeIds[gradeName];
-      for (const sub of subjects) {
+      // Keep the visible curriculum exact and in the official order.
+      // Existing extra subjects are deactivated, never deleted, so linked books remain safe.
+      await client.query(
+        `UPDATE subjects
+         SET is_active = FALSE, updated_at = NOW()
+         WHERE grade_id = $1 AND NOT (name = ANY($2::text[]))`,
+        [gId, subjects]
+      );
+
+      for (const [index, sub] of subjects.entries()) {
         await client.query(
-          `INSERT INTO subjects (grade_id, name)
-           VALUES ($1, $2)
-           ON CONFLICT (grade_id, name) DO NOTHING`,
-          [gId, sub]
+          `INSERT INTO subjects (grade_id, name, sort_order, is_active)
+           VALUES ($1, $2, $3, TRUE)
+           ON CONFLICT (grade_id, name)
+           DO UPDATE SET sort_order = EXCLUDED.sort_order,
+                         is_active = TRUE,
+                         updated_at = NOW()`,
+          [gId, sub, index + 1]
         );
       }
     }
