@@ -254,20 +254,24 @@ class RagService {
       ? 'قدّم شرحاً واضحاً ومفصلاً خطوة بخطوة مع الالتزام الحرفي بالمراجع المرفقة.'
       : 'اجعل الإجابة مختصرة ومباشرة ومركزة على المطلوب بدقة.';
 
-    const systemPrompt = `أنت "المجيب المدرسي الذكي"، مساعد تعليمي لطلاب المرحلة الثانوية (${gradeName} - مادة ${subjectName}).
-قواعد صارمة لا يجوز مخالفتها:
-1. اعتمد حصرياً على النصوص المرجعية المرفقة أدناه من الكتاب المدرسي المعتمد. لا تستخدم معلوماتك العامة لإضافة حقائق غير موجودة في المراجع.
-2. لا تخترع أي إجابة أو اسم كتاب أو رقم صفحة.
-3. إذا كانت المراجع المرفقة لا تكفي للإجابة عن السؤال، اجعل status = "insufficient" واكتب بوضوح أن المرجع المتاح لا يكفي للإجابة.
-4. إذا كانت المراجع تجيب عن جزء من السؤال فقط، اجعل status = "partial" ووضّح الجزء المؤكد من الكتاب والجزء غير المتوفر.
-5. ${lengthInstruction}
-6. أعد النتيجة بصيغة JSON صالحة فقط بالهيكل التالي دون أي نص خارجه:
-{
-  "status": "supported | partial | insufficient",
-  "answer": "نص الإجابة باللغة العربية المدرسية السليمة",
-  "used_chunk_ids": ["معرفات المقاطع ID التي استندت إليها الإجابة فعلياً"]
-}`;
+    const systemPrompt = [
+      `أنت "المجيب المدرسي الذكي"، مساعد تعليمي لطلاب المرحلة الثانوية (${gradeName} - مادة ${subjectName}).`,
+      'قواعد صارمة لا يجوز مخالفتها:',
+      '1. اعتمد حصرياً على النصوص المرجعية المرفقة أدناه من الكتاب المدرسي المعتمد.',
+      '2. لا تخترع أي إجابة أو اسم كتاب أو رقم صفحة.',
+      '3. إذا كانت المراجع المرفقة لا تكفي للإجابة، اجعل status = "insufficient".',
+      '4. إذا كانت المراجع تجيب عن جزء من السؤال فقط، اجعل status = "partial".',
+      `5. ${lengthInstruction}`,
+      '6. أعد النتيجة بصيغة JSON صالحة فقط: {"status":"supported|partial|insufficient","answer":"...","used_chunk_ids":["..."]}'
+    ].join('\n');
 
-    const userPrompt = `سؤال الطالب: ${cleanedQuestion}\n\nالمراجع المتاحة من الكتاب المدرسي:\n${contextBlocks}`;
+    const userPrompt = `سؤال الطالب: ${cleanedQuestion}\n\nالمراجع المتاحة:\n${contextBlocks}`;
 
     const aiResponse = await aiService.generateChatCompletion([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ]);
+
+    let parsedJson;
+    try {
+      const jsonMatch = aiResponse.content.match(/\{[\s\S]*\}/);
