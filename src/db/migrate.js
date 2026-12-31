@@ -33,6 +33,17 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR(255) UNIQUE;
 
+-- مفاتيح الذكاء الاصطناعي الشخصية: مشفرة في الخادم ومرتبطة بحساب الطالب
+CREATE TABLE IF NOT EXISTS user_ai_keys (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  provider VARCHAR(40) NOT NULL DEFAULT 'gemini',
+  model VARCHAR(120) NOT NULL DEFAULT 'gemini-2.5-flash',
+  encrypted_key TEXT NOT NULL,
+  iv VARCHAR(64) NOT NULL,
+  auth_tag VARCHAR(64) NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- الصفوف والمواد
 CREATE TABLE IF NOT EXISTS grades (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
